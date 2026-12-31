@@ -1,8 +1,8 @@
 {
-  "name": "4d-component-template",
+  "name": "Supertonic3",
   "version": "0.1.0",
   "private": true,
-  "description": "Deterministic UTF-8 greeting example",
+  "description": "Local Supertonic 3 ONNX text-to-speech synthesis CLI and 4D component",
   "license": "MIT",
   "tool": {
     "platform": "macos",

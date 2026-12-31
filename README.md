@@ -1,9 +1,18 @@
-# 4D CLI component template
+# Supertonic 3 for 4D (`Supertonic3`)
 
-An agent-ready **real 4D component project** wrapping a native CLI on macOS and
-Windows. Choose **Go, Rust or C++**; initialization keeps only that starter.
-The working greeting example uses the same deterministic UTF-8 JSON protocol in
-each language. Replace the example with your feature, not the generic adapter.
+A real CLI-backed **4D component** and standalone Rust CLI (`supertonic-tts`)
+providing local on-device text-to-speech synthesis using **Supertonic 3** ONNX
+Runtime (`hf://Supertone/supertonic-3` pinned at revision
+`3cadd1ee6394adea1bd021217a0e650ede09a323`).
+
+- **Public 4D class**: `cs.Supertonic.TTS` (component package `Supertonic3.4dbase`)
+- **Native executable**: `supertonic-tts` (Rust, statically linked ONNX Runtime, CPAL audio output, WAV export)
+- **31 languages + `na`**: English, Japanese, Korean, German, French, Spanish, and 25 more, plus language-agnostic `na`
+- **Voices**: 10 presets (`M1`–`M5`, `F1`–`F5`), custom voice JSON files, and inline style objects
+- **Expression tags**: `<laugh>`, `<breath>`, `<surprise>`, `<sigh>`, `<scream>`, `<throatclear>`, `<sad>`, `<angry>`, `<cough>`, `<yawn>` (`keep` or `strip`)
+- **Output modes**: `file`, `device`, and `both` (single synthesis pass routed via `PcmDistributor`)
+- **Persistent worker**: `supertonic-tts serve` keeps all 4 ONNX sessions warm across requests
+- **Licensing**: Wrapper and CLI are MIT; Supertonic 3 model weights are BigScience Open RAIL-M (`OPENRAIL-M.txt`, downloaded separately, never bundled in the release ZIP)
 
 ## Start here: THINK / ASK → RUN
 
@@ -60,7 +69,7 @@ requires a fresh template. **The feature description is recorded, not automatica
 implemented.** Read [AGENTS.md](AGENTS.md) for the end-to-end agent workflow.
 
 After initialization, optional `scripts/rename_feature.py --root . --class NAME`
-rewrites only the known Greeting identity/configuration registry. It does **not**
+rewrites only the known TTS identity/configuration registry. It does **not**
 implement the new API or protocol. Follow the playbook's full replacement
 inventory, including build smoke tests, host assertions and completion metadata.
 
@@ -155,83 +164,90 @@ such a plug-in remains an explicit host dependency.
 See the canonical [architecture-selection rules](AGENTS.md#architecture-and-deployment-boundary).
 
 ```text
-template.json                         initialization/release identity
-cli/                                  one selected language implementation
-component/<repository>/
-  Project/<repository>.4DProject       real 4D anchor
+template.json                         initialization/release identity (`Supertonic3`)
+cli/                                  Rust `supertonic-tts` crate + Cargo.lock
+component/Supertonic3/
+  Project/Supertonic3.4DProject       real 4D anchor
   Project/Sources/Classes/
     _CLI.4dm                          generic resource resolver
-    _Process.4dm                      generic quoting/execution/status adapter
-    Greeting.4dm                      replaceable feature API
+    _Process.4dm                      generic quoting/execution/launch adapter
+    _Job.4dm                          async job status/cancellation handle
+    TTS.4dm                           public `cs.Supertonic.TTS` API
   Project/Sources/Methods/_CaptureError.4dm
-  Documentation/Classes/*.md           class contracts
-  Resources/logo.png + logo.svg        copied from assets/ by the build
-  Resources/bin/macOS/<cli>            assembled universal executable
-  Resources/bin/Windows/<cli>.exe      x64 executable
+  Documentation/Classes/*.md          class contracts
+  Documentation/*.md                  architecture, CLI, licensing & troubleshooting docs
+  Resources/logo.png + logo.svg       copied from assets/ by the build
+  Resources/licenses/                 MIT, Rust, OpenRAIL-M & third-party notices
+  Resources/bin/macOS/supertonic-tts  assembled universal executable
+  Resources/bin/Windows/supertonic-tts.exe
 tooling/compiler/                     real Compile project driver
 tests/host/                           namespaced host runtime fixture
 tests/host/contract.json              feature/execution host assertion registry
-tests/cli-contract.json               configurable native CLI smoke vectors
-scripts/                              initialize/build/compile/package/test
+tests/cli-contract.json               native CLI smoke vectors
+scripts/                              build/compile/package/test
 ```
 
 The **component/project/catalog/package/release ZIP name MUST equal the repository
 basename** for dependency-manager releases. Namespace is independent:
 `settings.4DSettings` is XML with
-`<general component_classStore_name="TemplateCLI"/>`.
-Host code uses `cs.TemplateCLI.Greeting`; internal code uses `cs.Greeting`.
+`<general component_classStore_name="Supertonic"/>`.
+Host code uses `cs.Supertonic.TTS`; internal code uses `cs.TTS`.
 4D shares classes through the namespace: underscores are internal **by
 convention**, not private access or an exported-class manifest.
 
 Class docs:
-[Greeting](component/4d-component-template/Documentation/Classes/Greeting.md),
-[_CLI](component/4d-component-template/Documentation/Classes/_CLI.md),
-[_Process](component/4d-component-template/Documentation/Classes/_Process.md).
+[TTS](component/Supertonic3/Documentation/Classes/TTS.md),
+[_Job](component/Supertonic3/Documentation/Classes/_Job.md),
+[_CLI](component/Supertonic3/Documentation/Classes/_CLI.md),
+[_Process](component/Supertonic3/Documentation/Classes/_Process.md),
+and guides in [Architecture](component/Supertonic3/Documentation/Architecture.md),
+[CLI](component/Supertonic3/Documentation/CLI.md),
+[Licensing](component/Supertonic3/Documentation/Licensing.md),
+[Troubleshooting](component/Supertonic3/Documentation/Troubleshooting.md).
 The actual compiler generates `Resources/en.lproj/syntaxEN.json`, preventing
 stale completion metadata.
 
 ### Working host sample
 
-After installation, use your initialized namespace:
+After installation, use `cs.Supertonic.TTS`:
 
 ```4d
-var $tool : cs.TemplateCLI.Greeting
+var $tts : cs.Supertonic.TTS
 var $result : Object
 var $target : Text
 $target:="macOS-universal"
 If (Is Windows)
   $target:="Windows-x64"
 End if
-$tool:=cs.TemplateCLI.Greeting.new($target)
-$result:=$tool.greet("4D")
+$tts:=cs.Supertonic.TTS.new(New object("target"; $target; "voice"; "M1"; "rate"; 1.05))
+$result:=$tts.synthesize("Hello <laugh> from Supertonic 3."; Folder(fk desktop folder).file("speech.wav"); New object("overwrite"; True))
 If ($result.ok)
-  ALERT($result.value.message)  // Hello, 4D!
+  // $result.value.file is the generated 4D.File
 Else
   ALERT($result.error.code+": "+$result.error.message)
 End if
+$tts.terminate()
 ```
 
-Calls are synchronous with a 30-second process timeout. Success preserves
-`{ok:true,stdout,stderr,exitCode:0,value}`. Failure has `ok:false`,
-`error:{code,message{,details}}`; process output/status are retained when
-available, while prelaunch errors do not invent an exit code.
-Missing executable, unsupported target/platform, invalid argument, launch
-failure, abnormal termination, nonzero CLI status and malformed protocol are
-explicit. Nonempty stderr alone is not failure. No PATH fallback, runtime
-download, unchecked chmod or global host error handler.
+Synchronous calls (`synthesize`, `validate`, `version`, `doctor`, `listVoices`,
+`listLanguages`, `listDevices`, `listModels`, `downloadModel`, `clearModelCache`)
+return `{ok, value, error}`. Asynchronous methods (`speak`, `speakToFile`,
+`speakAndRecord`, `play`) return a `cs._Job` handle with `status()`, `wait()`,
+`cancel()`, `stop()`, `isFinished()`, and `result()`.
 
 ### CLI contract
 
-UTF-8, exactly one JSON line, LF on both systems, protocol version 1:
+UTF-8 JSON Lines (LF on both systems, protocol version 1) on stdout; diagnostics
+and failure envelopes on stderr:
 
 | Invocation | Status / stdout / stderr |
 | --- | --- |
-| `component-cli greet --name "4D"` | 0 / `{"protocol":1,"message":"Hello, 4D!"}` + LF / empty |
-| `component-cli --version` | 0 / `{"protocol":1,"version":"0.1.0"}` + LF / empty |
-| Invalid/unknown/missing/duplicate args, empty or malformed UTF-8 name | 2 / empty / error JSON below + LF |
+| `supertonic-tts --request - synthesize --dry-run` | 0 / `{"protocol":1,"dry_run":true,"job":{...}}` + LF / empty |
+| `supertonic-tts --version` | 0 / `{"protocol":1,"version":"0.1.0"}` + LF / empty |
+| Invalid args, unknown fields, unsupported language or protocol mismatch | 2 / empty / `{"protocol":1,"error":{...}}` + LF |
 
 ```json
-{"protocol":1,"error":{"code":"invalid_arguments","message":"expected greet --name <non-empty UTF-8 name> or --version"}}
+{"protocol":1,"error":{"code":"invalid_argument","message":"..."}}
 ```
 
 No shell is used. `4D.SystemWorker.new` takes **command-line Text**, not argv

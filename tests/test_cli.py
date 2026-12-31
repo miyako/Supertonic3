@@ -1,25 +1,34 @@
+"""Black-box CLI and protocol contract tests for `supertonic-tts`.
+
+Model-free tests run everywhere (including CI). Set SUPERTONIC_TEST_CACHE to a folder
+containing a cached Supertonic 3 model (`supertonic-tts --cache-folder DIR download-model`)
+to also run real ONNX inference, deterministic seeding, batch synthesis, and worker
+session-reuse tests.
+"""
+import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
+import wave
 
 
 ROOT = Path(__file__).resolve().parents[1]
-STARTERS = ROOT / "cli-starters"
-ERROR = (
-    b'{"protocol":1,"error":{"code":"invalid_arguments","message":'
-    b'"expected greet --name <non-empty UTF-8 name> or --version"}}\n'
-)
+VERSION_LINE = b'{"protocol":1,"version":"0.1.0"}\n'
+DEFAULT_MODEL = "hf://Supertone/supertonic-3"
+PINNED_REVISION = "3cadd1ee6394adea1bd021217a0e650ede09a323"
 
 
-def json_line(value):
-    return (json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+def lines(data):
+    return [json.loads(line) for line in data.decode("utf-8").splitlines() if line]
 
 
-class ContractTests:
+class RustCLI(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         selected = os.environ.get("TEST_CLI_LANGUAGE")
@@ -27,181 +36,283 @@ class ContractTests:
             raise RuntimeError("TEST_CLI_LANGUAGE must be none, go, rust, or cpp")
         if selected == "none":
             raise unittest.SkipTest("CLI toolchains disabled by TEST_CLI_LANGUAGE=none")
-        if selected is not None and selected != cls.language:
-            raise unittest.SkipTest("TEST_CLI_LANGUAGE selects " + selected)
-
-        config_path = ROOT / "template.json"
-        config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}
-        initialized = config.get("initialized", False) or (ROOT / "cli").is_dir()
-        if initialized:
-            configured = config.get("language")
-            if configured not in ("go", "rust", "cpp"):
-                raise RuntimeError("initialized template.json must configure a CLI language")
-            if configured != cls.language:
-                if selected is not None:
-                    raise RuntimeError(
-                        "TEST_CLI_LANGUAGE selects " + selected
-                        + " but template.json configures " + configured
-                    )
-                raise unittest.SkipTest("initialized template selects " + configured)
-            original = ROOT / "cli"
-            executable_name = config["cli"]
-        else:
-            original = STARTERS / cls.language
-            executable_name = "component-cli"
-        if not original.is_dir():
-            raise RuntimeError("missing CLI source directory: " + str(original))
-
-        def unavailable(message):
-            if selected is not None:
-                raise RuntimeError("selected " + cls.language + " toolchain unavailable: " + message)
-            raise unittest.SkipTest("unavailable toolchain: " + message)
-
-        missing = [tool for tool in cls.tools if shutil.which(tool) is None]
+        config = json.loads((ROOT / "template.json").read_text(encoding="utf-8"))
+        if config.get("language") != "rust":
+            raise RuntimeError("template.json must configure the rust CLI")
+        if selected not in (None, "rust"):
+            raise RuntimeError("TEST_CLI_LANGUAGE selects " + selected + " but template.json configures rust")
+        missing = [tool for tool in ("cargo", "rustc") if shutil.which(tool) is None]
         if missing:
-            unavailable(", ".join(missing))
-        compiler = None
-        if cls.language == "cpp" and os.name != "nt":
-            compiler = next(
-                (shutil.which(tool) for tool in ("c++", "g++", "clang++") if shutil.which(tool)),
-                None,
-            )
-            if compiler is None:
-                unavailable("C++17 compiler")
+            if selected is not None:
+                raise RuntimeError("selected rust toolchain unavailable: " + ", ".join(missing))
+            raise unittest.SkipTest("unavailable toolchain: " + ", ".join(missing))
         scratch = tempfile.TemporaryDirectory(prefix=".cli-test path ", dir=Path(__file__).parent)
         cls.addClassCleanup(scratch.cleanup)
-        root = Path(scratch.name)
-        source = root / "source"
-        shutil.copytree(original, source)
+        cls.root = Path(scratch.name)
+        source = cls.root / "source"
+        shutil.copytree(ROOT / "cli", source, ignore=shutil.ignore_patterns("target", "build"))
         environment = os.environ.copy()
-        executable_name += ".exe" if os.name == "nt" else ""
-        execution_directory = root / "executables with spaces"
-        execution_directory.mkdir()
-        cls.executable = execution_directory / executable_name
-        if cls.language == "go":
-            environment.pop("GOOS", None)
-            environment.pop("GOARCH", None)
-            environment["CGO_ENABLED"] = "0"
-            environment.update(
-                GOCACHE=str(root / "go-cache"),
-                GOPATH=str(root / "go-path"),
-                GOTOOLCHAIN="local",
-                GOPROXY="off",
-                GOSUMDB="off",
-            )
-            commands = [["go", "build", "-o", str(cls.executable), "."]]
-        elif cls.language == "rust":
-            environment.pop("CARGO_BUILD_TARGET", None)
-            environment["CARGO_TARGET_DIR"] = str(root / "target")
-            built_executable = root / "target" / "release" / executable_name
-            commands = [["cargo", "build", "--release", "--offline", "--locked"]]
-        else:
-            build = root / "build"
-            built_executable = build / executable_name
-            commands = [
-                ["cmake", "-S", str(source), "-B", str(build),
-                 "-DCMAKE_BUILD_TYPE=Release",
-                 *([] if os.name == "nt" else ["-DCMAKE_CXX_COMPILER=" + compiler]),
-                 *(["-A", "x64"] if os.name == "nt" else [])],
-                ["cmake", "--build", str(build), "--config", "Release"],
-            ]
-        for command in commands:
-            result = subprocess.run(
-                command, cwd=source, env=environment, capture_output=True, timeout=180
-            )
-            if result.returncode:
-                raise RuntimeError(
-                    "build failed: " + repr(command) + "\n"
-                    + result.stdout.decode("utf-8", errors="replace")
-                    + result.stderr.decode("utf-8", errors="replace")
-                )
-        if cls.language == "cpp" and not built_executable.exists():
-            built_executable = build / "Release" / executable_name
-        if cls.language != "go":
-            shutil.copy2(built_executable, cls.executable)
-
-    def assert_result(self, arguments, status, stdout, stderr):
+        environment.pop("CARGO_BUILD_TARGET", None)
+        ci_target = os.environ.get("CLI_TARGET")
+        target = ROOT / "build" / (ci_target + "/cargo" if ci_target else "test-cli-target")
+        environment["CARGO_TARGET_DIR"] = str(target)
+        if sys.platform == "darwin":
+            environment["MACOSX_DEPLOYMENT_TARGET"] = "11.0"
+        name = config["cli"] + (".exe" if os.name == "nt" else "")
         result = subprocess.run(
-            [os.fspath(self.executable), *arguments], capture_output=True, timeout=10
+            ["cargo", "build", "--release", "--locked"],
+            cwd=source,
+            env=environment,
+            capture_output=True,
+            timeout=1800,
         )
-        self.assertEqual(result.returncode, status)
-        self.assertEqual(result.stdout, stdout)
-        self.assertEqual(result.stderr, stderr)
+        if result.returncode:
+            raise RuntimeError("build failed:\n" + result.stderr.decode("utf-8", errors="replace"))
+        folder = cls.root / "executables with spaces 日本語"
+        folder.mkdir()
+        cls.executable = folder / name
+        shutil.copy2(target / "release" / name, cls.executable)
 
-    def test_version(self):
-        self.assert_result(["--version"], 0, b'{"protocol":1,"version":"0.1.0"}\n', b"")
-
-    def test_name(self):
-        self.assertIn(" ", str(self.executable))
-        name = '😀 "quoted" \\backslash; \'$()\''
-        self.assert_result(
-            ["greet", "--name", name], 0,
-            json_line({"protocol": 1, "message": "Hello, " + name + "!"}), b"",
+    def run_cli(self, arguments, stdin=b"", timeout=30, env=None):
+        environment = os.environ.copy()
+        for key in list(environment):
+            if key.startswith("SUPERTONIC_"):
+                environment.pop(key, None)
+        environment.update(env or {})
+        return subprocess.run(
+            [os.fspath(self.executable), *arguments],
+            input=stdin,
+            capture_output=True,
+            timeout=timeout,
+            env=environment,
         )
 
-    def test_names(self):
-        names = [
-            "World", "two words", " ", " leading and trailing ",
-            "世界 café 😀", 'a"b\\c', "line\nbreak", "\t\r\b\f",
-            "".join(chr(value) for value in range(1, 32)),
-            "<>&/\u2028\u2029", "\u007f\u0080\u07ff\u0800\uffff\U0010ffff",
-            "--version", "$(echo not-executed); `echo nope`",
-        ]
-        for name in names:
-            with self.subTest(name=name):
-                self.assert_result(
-                    ["greet", "--name", name], 0,
-                    json_line({"protocol": 1, "message": "Hello, " + name + "!"}), b"",
-                )
+    def folder(self, name):
+        path = self.root / (name + " 日本語 ' quote" if os.name == "posix" else name + " 日本語")
+        path.mkdir(parents=True, exist_ok=True)
+        return path
 
-    def test_invalid_arguments(self):
-        cases = [
-            [], [""], ["unknown"], ["greet"], ["greet", "--name"],
-            ["greet", "--name", ""], ["greet", "World"],
-            ["greet", "--name=World"], ["greet", "--unknown", "World"],
-            ["greet", "--name", "World", "--name", "Again"],
-            ["greet", "--name", "World", "extra"],
-            ["--name", "World", "greet"], ["greet", "--version"],
-            ["--version", "extra"], ["--version", "--version"],
-            ["greet", "--name", "World", "--version"],
-            ["GREET", "--name", "World"], ["greet", "--Name", "World"],
+    def error(self, result, status, code):
+        self.assertEqual(result.returncode, status, result)
+        self.assertEqual(result.stdout, b"")
+        payload = json.loads(result.stderr)
+        self.assertEqual(payload["protocol"], 1)
+        self.assertEqual(payload["error"]["code"], code, payload)
+        return payload["error"]
+
+    def test_version_and_metadata(self):
+        result = self.run_cli(["--version"])
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, VERSION_LINE, b""))
+        describe = self.run_cli(["version"])
+        self.assertEqual(describe.returncode, 0, describe.stderr)
+        payload = json.loads(describe.stdout)
+        version = json.loads((ROOT / "template.json").read_text(encoding="utf-8"))["version"]
+        self.assertEqual(payload["protocol"], 1)
+        self.assertEqual(payload["version"], version)
+        self.assertEqual(payload["engine"], "supertonic")
+        self.assertEqual(payload["default_model"], DEFAULT_MODEL)
+        self.assertEqual(payload["pinned_revision"], PINNED_REVISION)
+        self.assertEqual(payload["license"]["id"], "OpenRAIL-M")
+
+    def test_discovery_commands(self):
+        cache = self.folder("discovery-cache")
+        langs = json.loads(self.run_cli(["--cache-folder", str(cache), "languages"]).stdout)
+        codes = [entry["code"] for entry in langs["languages"]]
+        self.assertEqual(len(codes), 32)
+        for code in ("en", "ja", "ko", "de", "na"):
+            self.assertIn(code, codes)
+
+        models = json.loads(self.run_cli(["--cache-folder", str(cache), "models"]).stdout)
+        self.assertEqual(models["models"][0]["model"], DEFAULT_MODEL)
+        self.assertEqual(models["models"][0]["revision"], PINNED_REVISION)
+        self.assertEqual(models["models"][0]["quantizations"], ["fp32"])
+        self.assertFalse(models["models"][0]["cached"])
+
+        voices = json.loads(self.run_cli(["--cache-folder", str(cache), "voices"]).stdout)
+        names = [v["name"] for v in voices["voices"]]
+        for preset in ("M1", "M5", "F1", "F5"):
+            self.assertIn(preset, names)
+
+        devices = json.loads(self.run_cli(["devices"]).stdout)
+        self.assertEqual(devices["protocol"], 1)
+        self.assertIsInstance(devices["devices"], list)
+
+        doc = json.loads(self.run_cli(["--cache-folder", str(cache), "--offline", "doctor"]).stdout)
+        self.assertEqual(doc["protocol"], 1)
+        self.assertEqual(doc["pinned_revision"], PINNED_REVISION)
+        self.assertFalse(doc["model_cached"])
+
+    def test_dry_run_and_validation(self):
+        text = 'Hello "4D" 世界 <laugh>\nLine 2 & $(not-shell)'
+        req = {
+            "protocol": 1,
+            "engine": "supertonic",
+            "job_id": "dry-1",
+            "text": text,
+            "language": "ja",
+            "voice": "F1",
+            "rate": 1.2,
+            "steps": 12,
+            "tags": "strip",
+            "output": {"mode": "both", "file": str(self.folder("out") / "speech.wav"), "sampleRate": 24000},
+        }
+        res = self.run_cli(["--request", "-", "synthesize", "--dry-run"], stdin=json.dumps(req).encode())
+        self.assertEqual(res.returncode, 0, res.stderr)
+        payload = json.loads(res.stdout)
+        self.assertTrue(payload["dry_run"])
+        self.assertEqual(payload["job"]["text"], text)
+        self.assertEqual(payload["job"]["language"], "ja")
+        self.assertEqual(payload["job"]["output"]["sampleRate"], 24000)
+
+        # @file UTF-8 text input
+        text_file = self.folder("txt") / "input.txt"
+        text_file.write_text("こんにちは、世界。", encoding="utf-8")
+        res_file = self.run_cli(["synthesize", "@" + str(text_file), str(self.folder("out") / "f.wav"), "--dry-run"])
+        self.assertEqual(res_file.returncode, 0, res_file.stderr)
+        self.assertEqual(json.loads(res_file.stdout)["job"]["text"], "こんにちは、世界。")
+
+        # Rejections
+        bad_cases = [
+            ({"protocol": 2, "text": "Hi", "output": {"mode": "device"}}, "protocol_mismatch"),
+            ({"protocol": 1, "engine": "other", "text": "Hi", "output": {"mode": "device"}}, "engine_mismatch"),
+            ({"protocol": 1, "text": "Hi", "language": "xx", "output": {"mode": "device"}}, "unsupported_language"),
+            ({"protocol": 1, "text": "Hi", "rate": 1.0, "speed": 1.1, "output": {"mode": "device"}}, "invalid_request"),
+            ({"protocol": 1, "text": "Hi", "quantization": "fp16", "output": {"mode": "device"}}, "quantization_unavailable"),
+            ({"protocol": 1, "text": "   \t\n", "output": {"mode": "device"}}, "empty_text"),
+            ({"protocol": 1, "text": "Hi", "steps": 0, "output": {"mode": "device"}}, "invalid_argument"),
+            ({"protocol": 1, "text": "Hi", "unknown": 1, "output": {"mode": "device"}}, "invalid_request"),
+            ({"protocol": 1, "text": "Hi", "output": {"mode": "file", "file": "/tmp/a.mp3"}}, "unsupported_format"),
         ]
-        for arguments in cases:
-            with self.subTest(arguments=arguments):
-                self.assert_result(arguments, 2, b"", ERROR)
+        for body, code in bad_cases:
+            with self.subTest(code=code):
+                r = self.run_cli(["--request", "-", "synthesize", "--dry-run"], stdin=json.dumps(body).encode())
+                self.error(r, 2, code)
+
+    def test_offline_missing_model_fails_without_network(self):
+        cache = self.folder("empty-offline")
+        out_wav = self.folder("offline-out") / "never.wav"
+        res = self.run_cli([
+            "--cache-folder", str(cache), "--offline",
+            "synthesize", "Offline test.", str(out_wav),
+        ])
+        self.assertEqual(res.returncode, 1)
+        ev = lines(res.stdout)
+        self.assertEqual(ev[-1]["event"], "error")
+        self.assertEqual(ev[-1]["error"]["code"], "model_not_cached")
+        self.assertFalse(out_wav.exists())
+
+        dl = self.run_cli(["--cache-folder", str(cache), "--offline", "download-model"])
+        self.error(dl, 1, "model_not_cached")
+
+    def test_serve_control_protocol_and_shutdown_file(self):
+        cache = self.folder("serve-cache")
+        state = self.folder("serve-state")
+        out_wav = self.folder("serve-out") / "miss.wav"
+        proc = subprocess.Popen(
+            [os.fspath(self.executable), "--cache-folder", str(cache), "--offline", "serve", "--state-dir", str(state)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        try:
+            proc.stdin.write(b'{"protocol":1,"operation":"ping","token":"t1"}\n')
+            proc.stdin.write(b'{"protocol":2,"operation":"ping"}\n')
+            proc.stdin.write(
+                json.dumps({
+                    "protocol": 1,
+                    "operation": "synthesize",
+                    "job_id": "s1",
+                    "text": "Hello offline.",
+                    "output": {"mode": "file", "file": str(out_wav)},
+                }).encode("utf-8") + b"\n"
+            )
+            proc.stdin.flush()
+
+            deadline = time.monotonic() + 15
+            job_file = state / "jobs" / "s1.json"
+            while time.monotonic() < deadline:
+                if job_file.exists():
+                    status = json.loads(job_file.read_text(encoding="utf-8"))
+                    if status.get("finished"):
+                        break
+                time.sleep(0.05)
+            self.assertTrue((state / "server.json").exists())
+            (state / "control" / "shutdown").write_text("", encoding="utf-8")
+            stdout, stderr = proc.communicate(timeout=15)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+        self.assertEqual(proc.returncode, 0, stderr)
+        ev = lines(stdout)
+        names = [e["event"] for e in ev]
+        self.assertEqual(names[0], "ready")
+        self.assertIn("pong", names)
+        self.assertEqual(names[-2:], ["shutting_down", "stopped"])
+        s1 = json.loads((state / "jobs" / "s1.json").read_text(encoding="utf-8"))
+        self.assertEqual((s1["state"], s1["error"]["code"]), ("failed", "model_not_cached"))
+        self.assertFalse((state / "server.json").exists())
 
     @unittest.skipUnless(os.name == "posix", "raw byte arguments require POSIX")
     def test_malformed_utf8(self):
-        malformed = [
-            b"\x80", b"\xff", b"\xc0\xaf", b"\xc1\xbf", b"\xc2",
-            b"\xe2\x82", b"\xe2(\xa1", b"\xe0\x80\x80", b"\xed\xa0\x80",
-            b"\xf0\x80\x80\x80", b"\xf4\x90\x80\x80", b"\xf5\x80\x80\x80",
-            b"\xf8\x88\x80\x80\x80", b"valid\xfe",
-        ]
-        for value in malformed:
-            for arguments in (
-                [b"greet", b"--name", value],
-                [value, b"--name", b"World"],
-                [b"greet", value, b"World"],
-                [b"--version", value],
-            ):
-                with self.subTest(arguments=arguments):
-                    self.assert_result(arguments, 2, b"", ERROR)
+        for raw in (b"\x80", b"\xff", b"valid\xfe"):
+            r = subprocess.run([os.fspath(self.executable), b"synthesize", raw, b"out.wav"], capture_output=True, timeout=10)
+            self.error(r, 2, "invalid_argument")
 
+    def model_cache(self):
+        cache = os.environ.get("SUPERTONIC_TEST_CACHE")
+        if not cache:
+            self.skipTest("set SUPERTONIC_TEST_CACHE to a cached Supertonic 3 folder to run ONNX inference tests")
+        return Path(cache)
 
-class GoCLI(ContractTests, unittest.TestCase):
-    language = "go"
-    tools = ("go",)
+    def test_real_synthesis_multilingual_seed_and_resample(self):
+        cache = self.model_cache()
+        out = self.folder("synth-out")
+        w1 = out / "en1.wav"
+        w2 = out / "en2.wav"
+        for target in (w1, w2):
+            res = self.run_cli([
+                "--cache-folder", str(cache), "--offline",
+                "synthesize", "Hello <laugh> world.", str(target), "--seed", "42", "--overwrite",
+            ], timeout=120)
+            self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(hashlib.sha256(w1.read_bytes()).hexdigest(), hashlib.sha256(w2.read_bytes()).hexdigest())
 
+        for lang, voice, text, sr in (
+            ("ja", "F1", "こんにちは、世界。", 44100),
+            ("ko", "M2", "안녕하세요.", 44100),
+            ("de", "F2", "Guten Tag.", 24000),
+        ):
+            wav_path = out / f"{lang}.wav"
+            res = self.run_cli([
+                "--cache-folder", str(cache), "--offline",
+                "synthesize", text, str(wav_path),
+                "--language", lang, "--voice", voice,
+                "--output-sample-rate", str(sr), "--overwrite",
+            ], timeout=120)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            with wave.open(str(wav_path), "rb") as w:
+                self.assertEqual((w.getnchannels(), w.getframerate(), w.getsampwidth()), (1, sr, 2))
+                self.assertGreater(w.getnframes(), 0)
 
-class RustCLI(ContractTests, unittest.TestCase):
-    language = "rust"
-    tools = ("cargo", "rustc")
-
-
-class CppCLI(ContractTests, unittest.TestCase):
-    language = "cpp"
-    tools = ("cmake",)
+    def test_real_worker_reuses_loaded_sessions(self):
+        cache = self.model_cache()
+        state = self.folder("worker-state")
+        out = self.folder("worker-out")
+        cmds = "\n".join([
+            json.dumps({"protocol": 1, "operation": "synthesize", "job_id": "w1", "text": "First.", "output": {"mode": "file", "file": str(out / "w1.wav"), "overwrite": True}}),
+            json.dumps({"protocol": 1, "operation": "synthesize", "job_id": "w2", "text": "Second.", "language": "ja", "voice": "F1", "output": {"mode": "file", "file": str(out / "w2.wav"), "overwrite": True}}),
+        ]) + "\n"
+        res = self.run_cli(
+            ["--cache-folder", str(cache), "--offline", "serve", "--state-dir", str(state)],
+            stdin=cmds.encode("utf-8"),
+            timeout=180,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        ev = lines(res.stdout)
+        self.assertEqual(sum(1 for e in ev if e["event"] == "model_loaded"), 1)
+        self.assertEqual(sum(1 for e in ev if e["event"] == "completed"), 2)
 
 
 if __name__ == "__main__":

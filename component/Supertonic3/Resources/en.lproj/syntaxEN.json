@@ -1,0 +1,950 @@
+{
+	"_method_": {},
+	"cs.Supertonic": {
+		"_Job": {
+			"new()": {
+				"Syntax": "**.new**( *id* : Text; *mode* : Text; *statusFile* : 4D.File; *cancelFile* : 4D.File; *worker* : 4D.SystemWorker; *timeout* : Real )",
+				"Params": [
+					[
+						"id",
+						"Text",
+						"->"
+					],
+					[
+						"mode",
+						"Text",
+						"->"
+					],
+					[
+						"statusFile",
+						"4D.File",
+						"->"
+					],
+					[
+						"cancelFile",
+						"4D.File",
+						"->"
+					],
+					[
+						"worker",
+						"4D.SystemWorker",
+						"->"
+					],
+					[
+						"timeout",
+						"Real",
+						"->"
+					]
+				],
+				"Summary": ""
+			}
+		},
+		"TTS": {
+			"new()": {
+				"Syntax": "**.new**( *options* : Variant )",
+				"Params": [
+					[
+						"options",
+						"Variant",
+						"->"
+					]
+				],
+				"Summary": ""
+			}
+		},
+		"_CLI": {
+			"new()": {
+				"Syntax": "**.new**( *executableName* : Text; *target* : Text )",
+				"Params": [
+					[
+						"executableName",
+						"Text",
+						"->"
+					],
+					[
+						"target",
+						"Text",
+						"->"
+					]
+				],
+				"Summary": ""
+			}
+		}
+	},
+	"_Job": {
+		"result()": {
+			"Syntax": "**.result**()->result : Object",
+			"Params": [
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"cancel()": {
+			"Syntax": "**.cancel**()->result : Object",
+			"Params": [
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"wait()": {
+			"Syntax": "**.wait**( *timeout* : Real )->result : Object",
+			"Params": [
+				[
+					"timeout",
+					"Real",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"stop()": {
+			"Syntax": "**.stop**()->result : Object",
+			"Params": [
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"isFinished()": {
+			"Syntax": "**.isFinished**()->finished : Boolean",
+			"Params": [
+				[
+					"finished",
+					"Boolean",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"status()": {
+			"Syntax": "**.status**()->status : Object",
+			"Params": [
+				[
+					"status",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"error": {
+			"Syntax": "error : Object"
+		},
+		"value": {
+			"Syntax": "value : Object"
+		},
+		"ok": {
+			"Syntax": "ok : Boolean"
+		},
+		"mode": {
+			"Syntax": "mode : Text"
+		},
+		"id": {
+			"Syntax": "id : Text"
+		}
+	},
+	"TTS": {
+		"stopAll()": {
+			"Syntax": "**.stopAll**()->result : Object",
+			"Params": [
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"getStatus()": {
+			"Syntax": "**.getStatus**( *jobID* : Text )->result : Object",
+			"Params": [
+				[
+					"jobID",
+					"Text",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"validate()": {
+			"Syntax": "**.validate**( *text* : Text; *options* : Object )->result : Object",
+			"Params": [
+				[
+					"text",
+					"Text",
+					"->"
+				],
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"synthesizeBatch()": {
+			"Syntax": "**.synthesizeBatch**( *items* : Collection; *options* : Object )->result : Variant",
+			"Params": [
+				[
+					"items",
+					"Collection",
+					"->"
+				],
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"result",
+					"Variant",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"synthesize()": {
+			"Syntax": "**.synthesize**( *text* : Text; *file* : 4D.File; *options* : Object )->result : Object",
+			"Params": [
+				[
+					"text",
+					"Text",
+					"->"
+				],
+				[
+					"file",
+					"4D.File",
+					"->"
+				],
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"speakAndRecord()": {
+			"Syntax": "**.speakAndRecord**( *text* : Text; *file* : 4D.File; *options* : Object )->job : cs.Supertonic._Job",
+			"Params": [
+				[
+					"text",
+					"Text",
+					"->"
+				],
+				[
+					"file",
+					"4D.File",
+					"->"
+				],
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"job",
+					"cs.Supertonic._Job",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"speakToFile()": {
+			"Syntax": "**.speakToFile**( *text* : Text; *file* : 4D.File; *options* : Object )->job : cs.Supertonic._Job",
+			"Params": [
+				[
+					"text",
+					"Text",
+					"->"
+				],
+				[
+					"file",
+					"4D.File",
+					"->"
+				],
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"job",
+					"cs.Supertonic._Job",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"clearModelCache()": {
+			"Syntax": "**.clearModelCache**( *uri* : Text )->result : Object",
+			"Params": [
+				[
+					"uri",
+					"Text",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"downloadModel()": {
+			"Syntax": "**.downloadModel**( *uri* : Text; *options* : Object )->result : Object",
+			"Params": [
+				[
+					"uri",
+					"Text",
+					"->"
+				],
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"speak()": {
+			"Syntax": "**.speak**( *text* : Text; *options* : Object )->job : Variant",
+			"Params": [
+				[
+					"text",
+					"Text",
+					"->"
+				],
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"job",
+					"Variant",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"listModels()": {
+			"Syntax": "**.listModels**( *options* : Object )->result : Object",
+			"Params": [
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"listDevices()": {
+			"Syntax": "**.listDevices**()->result : Object",
+			"Params": [
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"setStateFolder()": {
+			"Syntax": "**.setStateFolder**( *folder* : 4D.Folder )->self : cs.Supertonic.TTS",
+			"Params": [
+				[
+					"folder",
+					"4D.Folder",
+					"->"
+				],
+				[
+					"self",
+					"cs.Supertonic.TTS",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"setOutputDevice()": {
+			"Syntax": "**.setOutputDevice**( *device* : Text )->self : cs.Supertonic.TTS",
+			"Params": [
+				[
+					"device",
+					"Text",
+					"->"
+				],
+				[
+					"self",
+					"cs.Supertonic.TTS",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"setSpeed()": {
+			"Syntax": "**.setSpeed**( *speed* : Real )->self : cs.Supertonic.TTS",
+			"Params": [
+				[
+					"speed",
+					"Real",
+					"->"
+				],
+				[
+					"self",
+					"cs.Supertonic.TTS",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"setDevice()": {
+			"Syntax": "**.setDevice**( *device* : Text )->self : cs.Supertonic.TTS",
+			"Params": [
+				[
+					"device",
+					"Text",
+					"->"
+				],
+				[
+					"self",
+					"cs.Supertonic.TTS",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"isModelCached()": {
+			"Syntax": "**.isModelCached**( *uri* : Text )->result : Object",
+			"Params": [
+				[
+					"uri",
+					"Text",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"setThreads()": {
+			"Syntax": "**.setThreads**( *threads* : Integer )->self : cs.Supertonic.TTS",
+			"Params": [
+				[
+					"threads",
+					"Integer",
+					"->"
+				],
+				[
+					"self",
+					"cs.Supertonic.TTS",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"setChunking()": {
+			"Syntax": "**.setChunking**( *enabled* : Boolean )->self : cs.Supertonic.TTS",
+			"Params": [
+				[
+					"enabled",
+					"Boolean",
+					"->"
+				],
+				[
+					"self",
+					"cs.Supertonic.TTS",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"setRate()": {
+			"Syntax": "**.setRate**( *rate* : Real )->self : cs.Supertonic.TTS",
+			"Params": [
+				[
+					"rate",
+					"Real",
+					"->"
+				],
+				[
+					"self",
+					"cs.Supertonic.TTS",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"doctor()": {
+			"Syntax": "**.doctor**()->result : Object",
+			"Params": [
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"setVoice()": {
+			"Syntax": "**.setVoice**( *voice* : Variant )->self : cs.Supertonic.TTS",
+			"Params": [
+				[
+					"voice",
+					"Variant",
+					"->"
+				],
+				[
+					"self",
+					"cs.Supertonic.TTS",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"setLanguage()": {
+			"Syntax": "**.setLanguage**( *language* : Text )->self : cs.Supertonic.TTS",
+			"Params": [
+				[
+					"language",
+					"Text",
+					"->"
+				],
+				[
+					"self",
+					"cs.Supertonic.TTS",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"setOffline()": {
+			"Syntax": "**.setOffline**( *enabled* : Boolean )->self : cs.Supertonic.TTS",
+			"Params": [
+				[
+					"enabled",
+					"Boolean",
+					"->"
+				],
+				[
+					"self",
+					"cs.Supertonic.TTS",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"listVoices()": {
+			"Syntax": "**.listVoices**( *options* : Object )->result : Object",
+			"Params": [
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"setTags()": {
+			"Syntax": "**.setTags**( *mode* : Text )->self : cs.Supertonic.TTS",
+			"Params": [
+				[
+					"mode",
+					"Text",
+					"->"
+				],
+				[
+					"self",
+					"cs.Supertonic.TTS",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"setModel()": {
+			"Syntax": "**.setModel**( *model* : Text )->self : cs.Supertonic.TTS",
+			"Params": [
+				[
+					"model",
+					"Text",
+					"->"
+				],
+				[
+					"self",
+					"cs.Supertonic.TTS",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"stop()": {
+			"Syntax": "**.stop**( *jobID* : Text )->result : Object",
+			"Params": [
+				[
+					"jobID",
+					"Text",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"setCacheFolder()": {
+			"Syntax": "**.setCacheFolder**( *folder* : 4D.Folder )->self : cs.Supertonic.TTS",
+			"Params": [
+				[
+					"folder",
+					"4D.Folder",
+					"->"
+				],
+				[
+					"self",
+					"cs.Supertonic.TTS",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"setQuantization()": {
+			"Syntax": "**.setQuantization**( *quantization* : Text )->self : cs.Supertonic.TTS",
+			"Params": [
+				[
+					"quantization",
+					"Text",
+					"->"
+				],
+				[
+					"self",
+					"cs.Supertonic.TTS",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"terminate()": {
+			"Syntax": "**.terminate**()->result : Object",
+			"Params": [
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"setBackend()": {
+			"Syntax": "**.setBackend**( *backend* : Text )->self : cs.Supertonic.TTS",
+			"Params": [
+				[
+					"backend",
+					"Text",
+					"->"
+				],
+				[
+					"self",
+					"cs.Supertonic.TTS",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"listLanguages()": {
+			"Syntax": "**.listLanguages**()->result : Object",
+			"Params": [
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"configure()": {
+			"Syntax": "**.configure**( *options* : Object )->result : Object",
+			"Params": [
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"play()": {
+			"Syntax": "**.play**( *file* : 4D.File; *options* : Object )->job : cs.Supertonic._Job",
+			"Params": [
+				[
+					"file",
+					"4D.File",
+					"->"
+				],
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"job",
+					"cs.Supertonic._Job",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"setSteps()": {
+			"Syntax": "**.setSteps**( *steps* : Integer )->self : cs.Supertonic.TTS",
+			"Params": [
+				[
+					"steps",
+					"Integer",
+					"->"
+				],
+				[
+					"self",
+					"cs.Supertonic.TTS",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"version()": {
+			"Syntax": "**.version**()->result : Object",
+			"Params": [
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"configurationError": {
+			"Syntax": "configurationError : Object"
+		},
+		"settings": {
+			"Syntax": "settings : Object"
+		}
+	},
+	"_Process": {
+		"launch()": {
+			"Syntax": "**.launch**( *file* : 4D.File; *arguments* : Collection; *options* : Object )->result : Object",
+			"Params": [
+				[
+					"file",
+					"4D.File",
+					"->"
+				],
+				[
+					"arguments",
+					"Collection",
+					"->"
+				],
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"command()": {
+			"Syntax": "**.command**( *file* : 4D.File; *arguments* : Collection )->result : Object",
+			"Params": [
+				[
+					"file",
+					"4D.File",
+					"->"
+				],
+				[
+					"arguments",
+					"Collection",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"quote()": {
+			"Syntax": "**.quote**( *argument* : Text )->quoted : Text",
+			"Params": [
+				[
+					"argument",
+					"Text",
+					"->"
+				],
+				[
+					"quoted",
+					"Text",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"execute()": {
+			"Syntax": "**.execute**( *file* : 4D.File; *arguments* : Collection; *options* : Object )->result : Object",
+			"Params": [
+				[
+					"file",
+					"4D.File",
+					"->"
+				],
+				[
+					"arguments",
+					"Collection",
+					"->"
+				],
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		}
+	},
+	"_CLI": {
+		"launch()": {
+			"Syntax": "**.launch**( *arguments* : Collection; *options* : Object )->result : Object",
+			"Params": [
+				[
+					"arguments",
+					"Collection",
+					"->"
+				],
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"execute()": {
+			"Syntax": "**.execute**( *arguments* : Collection; *options* : Object )->result : Object",
+			"Params": [
+				[
+					"arguments",
+					"Collection",
+					"->"
+				],
+				[
+					"options",
+					"Object",
+					"->"
+				],
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"resolve()": {
+			"Syntax": "**.resolve**()->result : Object",
+			"Params": [
+				[
+					"result",
+					"Object",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"get compiled()": {
+			"Syntax": "**.get compiled**()->compiled : Boolean",
+			"Params": [
+				[
+					"compiled",
+					"Boolean",
+					"<-"
+				]
+			],
+			"Summary": ""
+		},
+		"target": {
+			"Syntax": "target : Text"
+		},
+		"executableName": {
+			"Syntax": "executableName : Text"
+		}
+	}
+}

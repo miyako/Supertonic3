@@ -1,0 +1,34 @@
+THIRD-PARTY SOFTWARE NOTICES AND INFORMATION
+
+This component includes or uses the following third-party software and model assets:
+
+1. Supertonic 3 ONNX Model Weights (downloaded separately at runtime or cached)
+   Source: https://huggingface.co/Supertone/supertonic-3
+   License: BigScience Open RAIL-M License (see OPENRAIL-M.txt in this folder)
+   Notes: Model weights are NOT MIT-licensed; downstream applications must comply
+   with the use-based restrictions of the Open RAIL-M License.
+
+2. Supertonic Reference Implementation Attribution
+   Source: https://github.com/supertone-inc/supertonic
+   License: MIT License (Supertone Inc.)
+
+3. ONNX Runtime (statically linked via `ort` / `ort-sys`)
+   Source: https://github.com/microsoft/onnxruntime
+   License: MIT License (Microsoft Corporation)
+
+4. Rust Runtime & Crates (pinned in cli/Cargo.lock)
+   - Rust standard library (MIT / Apache-2.0, see Rust-LICENSE-MIT.txt)
+   - ort / ort-sys (MIT / Apache-2.0)
+   - ndarray (MIT / Apache-2.0)
+   - cpal (Apache-2.0)
+   - hound (Apache-2.0)
+   - ringbuf (MIT / Apache-2.0)
+   - rubato (MIT)
+   - clap (MIT / Apache-2.0)
+   - serde / serde_json (MIT / Apache-2.0)
+   - ureq (MIT / Apache-2.0)
+   - sha2 (MIT / Apache-2.0)
+   - regex (MIT / Apache-2.0)
+   - unicode-normalization (MIT / Apache-2.0)
+   - rand / rand_distr (MIT / Apache-2.0)
+   - uuid (MIT / Apache-2.0)

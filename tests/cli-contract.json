@@ -1,10 +1,119 @@
 {
   "schema": 1,
   "cases": [
-    {"args": ["--version"], "exitCode": 0, "stdout": {"protocol": 1, "version": "$VERSION"}, "stderr": ""},
-    {"args": ["greet", "--name", "世界 café"], "exitCode": 0, "stdout": {"protocol": 1, "message": "Hello, 世界 café!"}, "stderr": ""},
-    {"args": ["greet", "--name", "quote\" slash\\\n"], "exitCode": 0, "stdout": {"protocol": 1, "message": "Hello, quote\" slash\\\n!"}, "stderr": ""},
-    {"args": ["greet", "--name", ""], "exitCode": 2, "stdout": "", "stderr": {"protocol": 1, "error": {"code": "invalid_arguments", "message": "expected greet --name <non-empty UTF-8 name> or --version"}}},
-    {"args": ["unknown"], "exitCode": 2, "stdout": "", "stderr": {"protocol": 1, "error": {"code": "invalid_arguments", "message": "expected greet --name <non-empty UTF-8 name> or --version"}}}
+    {
+      "args": ["--version"],
+      "exitCode": 0,
+      "stdout": {"protocol": 1, "version": "$VERSION"},
+      "stderr": ""
+    },
+    {
+      "args": ["--request", "-", "synthesize", "--dry-run"],
+      "stdin": "{\"protocol\":1,\"engine\":\"supertonic\",\"job_id\":\"contract\",\"text\":\"Hello, \\\"4D\\\" 世界 <laugh>\\n\",\"rate\":1.25,\"steps\":10,\"voice\":\"M1\",\"output\":{\"mode\":\"device\"}}",
+      "exitCode": 0,
+      "stdout": {
+        "protocol": 1,
+        "dry_run": true,
+        "job": {
+          "job_id": "contract",
+          "request_id": null,
+          "engine": "supertonic",
+          "text": "Hello, \"4D\" 世界 <laugh>\n",
+          "model": "hf://Supertone/supertonic-3",
+          "language": "en",
+          "voice": "M1",
+          "rate": 1.25,
+          "steps": 10,
+          "chunking": true,
+          "max_chunk_length": null,
+          "silence_duration": 0.3,
+          "tags": "keep",
+          "quantization": "fp32",
+          "device": "cpu",
+          "threads": 0,
+          "seed": null,
+          "timeout": 300,
+          "output": {
+            "mode": "device",
+            "file": null,
+            "device": "default",
+            "sampleRate": 44100,
+            "overwrite": false,
+            "createFolders": false,
+            "partialFilePolicy": "delete"
+          }
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "args": ["--request", "-", "synthesize", "--dry-run"],
+      "stdin": "{\"protocol\":1,\"job_id\":\"contract\",\"text\":\"Hello\",\"language\":\"xx\",\"output\":{\"mode\":\"device\"}}",
+      "exitCode": 2,
+      "stdout": "",
+      "stderr": {
+        "protocol": 1,
+        "error": {
+          "code": "unsupported_language",
+          "message": "unsupported language 'xx'",
+          "details": {"field": "language", "value": "xx"}
+        }
+      }
+    },
+    {
+      "args": ["--request", "-", "synthesize", "--dry-run"],
+      "stdin": "{\"protocol\":1,\"job_id\":\"contract\",\"text\":\"Hello\",\"rate\":1.0,\"speed\":1.1,\"output\":{\"mode\":\"device\"}}",
+      "exitCode": 2,
+      "stdout": "",
+      "stderr": {
+        "protocol": 1,
+        "error": {
+          "code": "invalid_request",
+          "message": "specify either 'rate' or 'speed', not both",
+          "details": {"field": "rate"}
+        }
+      }
+    },
+    {
+      "args": ["--request", "-", "synthesize", "--dry-run"],
+      "stdin": "{\"protocol\":1,\"job_id\":\"contract\",\"text\":\"Hello\",\"quantization\":\"fp16\",\"output\":{\"mode\":\"device\"}}",
+      "exitCode": 2,
+      "stdout": "",
+      "stderr": {
+        "protocol": 1,
+        "error": {
+          "code": "quantization_unavailable",
+          "message": "quantization 'fp16' is not available for Supertonic 3 (only fp32 exists)",
+          "details": {"field": "quantization", "value": "fp16"}
+        }
+      }
+    },
+    {
+      "args": ["--request", "-", "synthesize", "--dry-run"],
+      "stdin": "{\"protocol\":2,\"job_id\":\"contract\",\"text\":\"Hello\",\"output\":{\"mode\":\"device\"}}",
+      "exitCode": 2,
+      "stdout": "",
+      "stderr": {
+        "protocol": 1,
+        "error": {
+          "code": "protocol_mismatch",
+          "message": "unsupported protocol 2; expected 1",
+          "details": {"field": "protocol", "value": 2}
+        }
+      }
+    },
+    {
+      "args": ["unknown"],
+      "exitCode": 2,
+      "stdout": "",
+      "stderr": {
+        "protocol": 1,
+        "error": {
+          "code": "invalid_argument",
+          "message": "error: unrecognized subcommand 'unknown'\n\nUsage: supertonic-tts [OPTIONS] [COMMAND]\n\nFor more information, try '--help'.",
+          "details": {}
+        }
+      }
+    }
   ]
 }

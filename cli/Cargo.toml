@@ -1,0 +1,35 @@
+[package]
+name = "supertonic-tts"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "MIT"
+description = "Native ONNX Runtime CLI for the Supertonic3 4D component"
+publish = false
+
+[dependencies]
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["std", "ndarray", "download-binaries"] }
+ndarray = "=0.16.1"
+rand = "0.8"
+rand_distr = "0.4"
+unicode-normalization = "0.1"
+regex = "1.11"
+cpal = "=0.18.2"
+hound = "=3.5.1"
+ringbuf = "=0.6.0"
+rubato = "=0.16.2"
+clap = { version = "=4.6.10", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "=1.0.157", features = ["preserve_order"] }
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["coreml"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["directml"] }
+
+[profile.release]
+lto = "thin"
